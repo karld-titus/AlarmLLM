@@ -1,0 +1,55 @@
+{
+  "scope": "DG",
+  "version": 2,
+  "restricted": false,
+  "overridable": true,
+  "files": [
+    "query.sql"
+  ],
+  "attributes": {
+    "useMaxReturnSize": false,
+    "autoBatchEnabled": false,
+    "fallbackValue": "",
+    "maxReturnSize": 100,
+    "cacheUnit": "SEC",
+    "type": "UpdateQuery",
+    "enabled": true,
+    "cacheAmount": 1,
+    "cacheEnabled": false,
+    "database": "AlarmLLM",
+    "fallbackEnabled": false,
+    "lastModificationSignature": "1451e29bbcafea884ebf9c466b7b17babf91960d3ea7914f126d95bd7eacbb40",
+    "permissions": [
+      {
+        "zone": "",
+        "role": ""
+      }
+    ],
+    "lastModification": {
+      "actor": "karld",
+      "timestamp": "2026-02-19T07:47:53Z"
+    },
+    "parameters": [
+      {
+        "type": "Parameter",
+        "identifier": "sender",
+        "sqlType": 7
+      },
+      {
+        "type": "Parameter",
+        "identifier": "message",
+        "sqlType": 7
+      },
+      {
+        "type": "Parameter",
+        "identifier": "isOperator",
+        "sqlType": 6
+      },
+      {
+        "type": "Parameter",
+        "identifier": "created_at",
+        "sqlType": 8
+      }
+    ]
+  }
+}

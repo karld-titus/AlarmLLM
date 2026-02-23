@@ -1,0 +1,271 @@
+{
+  "custom": {},
+  "params": {},
+  "props": {
+    "defaultSize": {
+      "height": 891,
+      "width": 2296
+    }
+  },
+  "root": {
+    "children": [
+      {
+        "children": [
+          {
+            "events": {
+              "component": {
+                "onActionPerformed": {
+                  "config": {
+                    "script": "\tlogger \u003d system.util.getLogger(\"AlarmLLM\")\n\t\n\tlogger.info(\"Send button clicked - starting process\")\n\t\n\ttry:\n\t    user_query \u003d self.getSibling(\"queryInput\").props.text.strip()\n\t    logger.info(\"User query: \u0027%s\u0027\" % user_query)\n\t\n\t    if not user_query:\n\t        logger.warn(\"Empty query - aborting\")\n\t        self.getSibling(\"errorText\").props.text \u003d \"Please enter a query.\"\n\t        return\n\t\n\t\n\t    logger.info(\"Setting loading message\")\n\t    self.getSibling(\"errorText\").props.text \u003d \"Analyzing alarms...\"\n\t\n\t    logger.info(\"Fetching active alarms\")\n\t    alarms \u003d system.db.runNamedQuery(\"GetActiveAlarms\")\n\t    logger.info(\"Active alarms query returned %d rows\" % alarms.getRowCount())\n\t\n\t    pyData \u003d system.dataset.toPyDataSet(alarms)\n\t\n\t    alarm_list \u003d []\n\t    for row in pyData:\n\t        alarm_dict \u003d {\n\t            \"eventid\": str(row[\"eventid\"]),\n\t            \"source\": row[\"source\"],\n\t            \"priority\": row[\"priority\"],\n\t            \"event_value\": row[\"event_value\"],\n\t            \"eventtime\": str(row[\"eventtime\"])\n\t        }\n\t        alarm_list.append(alarm_dict)\n\t\n\t    logger.info(\"Prepared %d alarms for payload\" % len(alarm_list))\n\t\n\t    payload \u003d {\n\t        \"alarms\": alarm_list,\n\t        \"user_query\": user_query\n\t    }\n\n\t    logger.info(\"Sending HTTP POST to LLM endpoint\")\n\t    response \u003d system.net.httpPost(\n\t        url\u003d\"http://localhost:8088/system/webdev/AlarmLLM/llm_call\",\n\t        contentType\u003d\"application/json\",\n\t        postData\u003dsystem.util.jsonEncode(payload)\n\t    )\n\t\n\t    if not response:\n\t        logger.error(\"HTTP response was empty/null\")\n\t        raise Exception(\"No response from LLM endpoint\")\n\t\n\t    logger.info(\"Received response from LLM\")\n\t\n\t    response_dict \u003d system.util.jsonDecode(response)\n\t    analysis_text \u003d response_dict.get(\"analysis\", \"No analysis returned.\")\n\n\t    now \u003d system.date.now()\n\t    now_str \u003d system.date.format(now, \"yyyy-MM-dd HH:mm:ss\")\n\t    \n\t    system.db.runNamedQuery(\n\t        \"InsertChatMessage\",\n\t        {\n\t            \"sender\": \"User\",\n\t            \"message\": user_query,\n\t            \"isOperator\": True,\n\t            \"created_at\": now\n\t        }\n\t    )\n\t\n\t    system.db.runNamedQuery(\n\t        \"InsertChatMessage\",\n\t        {\n\t            \"sender\": \"AI\",\n\t            \"message\": analysis_text,\n\t            \"isOperator\": False,\n\t            \"created_at\": now\n\t        }\n\t    )\n\n\t    repeater \u003d self.parent.getChild(\"ChatHistory\").getChild(\"MessageRepeater\")\n\t    instances \u003d list(repeater.props.instances) if repeater.props.instances else []\n\t\n\n\t    instances.append({\n\t        \"text\": user_query,\n\t        \"sender\": \"User\",\n\t        \"isOperator\": True,\n\t        \"timestamp\": now_str\n\t    })\n\t\n\t    instances.append({\n\t        \"text\": analysis_text,\n\t        \"sender\": \"AI\",\n\t        \"isOperator\": False,\n\t        \"timestamp\": now_str\n\t    })\n\t    repeater.props.instances \u003d instances\n\n\t    self.getSibling(\"queryInput\").props.text \u003d \"\"\n\t    self.getSibling(\"errorText\").props.text \u003d \"\"\n\t\n\t    logger.info(\"Process completed successfully\")\n\t\n\texcept Exception as e:\n\t    logger.error(\"Error during process: %s\" % str(e), e)\n\t    self.getSibling(\"errorText\").props.text \u003d \"Error: %s\" % str(e)"
+                  },
+                  "scope": "G",
+                  "type": "script"
+                }
+              }
+            },
+            "meta": {
+              "name": "Button"
+            },
+            "position": {
+              "height": 0.0381,
+              "width": 0.094,
+              "x": 0.8586,
+              "y": 0.9079
+            },
+            "props": {
+              "style": {
+                "opacity": "1"
+              },
+              "text": "Send"
+            },
+            "type": "ia.input.button"
+          },
+          {
+            "meta": {
+              "name": "queryInput"
+            },
+            "position": {
+              "height": 0.0796,
+              "width": 0.8185,
+              "x": 0.0201,
+              "y": 0.8872
+            },
+            "type": "ia.input.text-field"
+          },
+          {
+            "children": [
+              {
+                "meta": {
+                  "name": "MessageRepeater"
+                },
+                "position": {
+                  "basis": "766px"
+                },
+                "props": {
+                  "direction": "column",
+                  "elementPosition": {
+                    "basis": "auto",
+                    "grow": 0,
+                    "shrink": 0
+                  },
+                  "instances": [
+                    {
+                      "isOperator": false,
+                      "sender": "",
+                      "text": "",
+                      "timestamp": "1970-01-01 08:00:00.0"
+                    },
+                    {
+                      "isOperator": true,
+                      "sender": "User",
+                      "text": "dasd",
+                      "timestamp": "2026-02-19 18:41:58.821"
+                    },
+                    {
+                      "isOperator": false,
+                      "sender": "AI",
+                      "text": "- Around 09:51 the tank’s level climbed to a very high point, causing a high‑level warning; a few minutes later the level fell back to a safe value, so the warning cleared.  \n- At 09:51 the motor was reported as stopped, which raised a motor‑stopped warning; by 09:52 the motor was running again and the warning was cleared.  \n- At 09:45 the temperature reached about 88 °C, triggering an over‑temperature warning; the temperature subsequently returned to normal, clearing the warning.  \n- On Feb 18 around 14:50 the temperature rose to 200 °C, generating an over‑temperature warning that persisted until a later reading of 2000 °C signaled a severe overheat; the situation was later acknowledged.  \n- Earlier on Feb 18 the tank level hit 560  units, causing a high‑level warning that later dropped to safe levels (e.g., 10 units) and cleared.  \n\n**Preventive recommendations**  \n- Keep the level sensor calibrated and regularly inspect the tank to avoid false high‑level readings.  \n- Schedule routine maintenance of the motor and its drive to prevent unexpected stops.  \n- Verify temperature sensor accuracy and ensure cooling or ventilation is adequate for the process.  \n- Set realistic alarm thresholds and test them periodically so that alarms reflect real‑world risks.  \n- Provide clear procedures for operators to acknowledge and reset warnings promptly.  ",
+                      "timestamp": "2026-02-19 18:41:58.821"
+                    },
+                    {
+                      "isOperator": true,
+                      "sender": "User",
+                      "text": "Hello get 1st alarm today",
+                      "timestamp": "2026-02-19 19:39:25.559"
+                    },
+                    {
+                      "isOperator": false,
+                      "sender": "AI",
+                      "text": "- **What happened:**  \n  The first alarm today was a high‑temperature warning on the **High Temp** tag, triggered at 09:45 AM. The system detected that the temperature had risen above the safe limit.\n\n- **Why it matters:**  \n  A high‑temperature condition can cause equipment stress, reduced efficiency, or safety hazards if not addressed promptly.\n\n- **Preventive steps:**  \n  - Verify that cooling‑system fans, pumps, or heat exchangers are operating correctly.  \n  - Inspect the temperature sensor for fouling or drift and recalibrate if needed.  \n  - Ensure proper ventilation and that ambient conditions stay within design limits.  \n  - Set up an early‑warning threshold a few degrees below the alarm point to catch rises sooner.  ",
+                      "timestamp": "2026-02-19 19:39:25.559"
+                    },
+                    {
+                      "isOperator": true,
+                      "sender": "User",
+                      "text": "ss",
+                      "timestamp": "2026-02-19 19:41:25.804"
+                    },
+                    {
+                      "isOperator": false,
+                      "sender": "AI",
+                      "text": "- Around 09:51 the tank‑level sensor reported a high reading (≈100 %). The system raised a high‑level alarm.  \n- A few minutes later (≈09:52) the level dropped to about 30 % and the alarm was cleared, indicating the tank returned to a safe level.  \n\n- At 09:51 the motor‑running tag showed “0”, meaning the motor was not running, so a motor‑stopped alarm was generated.  \n- By 09:52 the motor status changed to “1”, the alarm cleared and the motor was confirmed running again.  \n\n- At 09:45 the temperature tag reported a value of 88 ° (over‑temperature alarm).  \n- Later that same minute the temperature reading returned to normal, so the over‑temperature alarm was cleared.  \n\n- On 02‑18 a similar pattern occurred: the tank‑level alarm fired when the level rose to 560 units, then cleared as the level fell to 200 units and later to 10 units.  \n- The motor stopped alarm also appeared on 02‑18 when the motor status went to “0”, cleared when it went back to “1”.  \n- The over‑temperature alarm fired when the temperature jumped to 2000 °, then cleared as it fell back to lower values (1000 °, 200 °, etc.).  \n\n**What this means for the operator**  \n- The tank‑level sensor detected a rapid rise and fall, triggering and clearing the high‑level alarm.  \n- The motor briefly stopped and then restarted, causing its alarm to fire and clear.  \n- Temperature spikes triggered over‑temperature alarms that were later resolved as the temperature dropped.  \n\n**Preventive recommendations**  \n- Regularly check and calibrate the tank‑level sensor to avoid false high‑level triggers.  \n- Inspect the motor’s power supply and mechanical coupling to reduce unexpected stoppages.  \n- Maintain cooling systems and clean temperature sensors to prevent sudden temperature spikes.  \n- Set up a short‑interval monitoring routine so that any rapid changes are caught early and corrective action can be taken before alarms repeat.",
+                      "timestamp": "2026-02-19 19:41:25.804"
+                    },
+                    {
+                      "isOperator": true,
+                      "sender": "User",
+                      "text": "report",
+                      "timestamp": "2026-02-19 19:47:26.577"
+                    },
+                    {
+                      "isOperator": false,
+                      "sender": "AI",
+                      "text": "**What happened**\n\n- The tank level rose above the safe limit, causing a high‑level alarm; shortly after the level fell back below the limit and the alarm cleared.  \n\n- Motor 1 stopped running, was started again, and then stopped once more; the operator acknowledged the stop condition.  \n\n- The temperature sensor reported a value above the allowed range, triggering an over‑temperature alarm; the temperature later dropped and the alarm cleared.  \n\n**Preventive recommendations**\n\n- Verify and calibrate the tank‑level sensor regularly; install a backup sensor to catch false readings before the alarm triggers.  \n\n- Inspect Motor 1’s drive and wiring for intermittent faults; schedule routine maintenance and add a vibration monitor to detect early wear.  \n\n- Check the cooling system and temperature sensor accuracy; ensure proper ventilation and set a lower warning threshold to give extra reaction time.  \n\n- Implement a simple log‑review routine at the end of each shift to catch recurring alerts early and address root causes before they recur.  ",
+                      "timestamp": "2026-02-19 19:47:26.577"
+                    },
+                    {
+                      "isOperator": true,
+                      "sender": "User",
+                      "text": "test",
+                      "timestamp": "2026-02-19 19:49:13.345"
+                    },
+                    {
+                      "isOperator": false,
+                      "sender": "AI",
+                      "text": "- The tank level rose above its safe limit, triggering a high‑level alarm, then fell back below the limit and the alarm was cleared.  \n- The motor experienced several stops and restarts in quick succession: it stopped, was turned back on, stopped again, and was started once more.  \n- The temperature reading spiked repeatedly, causing over‑temperature warnings that were later resolved as the temperature dropped.  \n\n**What this tells us:**  \n- The process control system detected an over‑fill condition, a motor interruption, and overheating events, each followed by a return to normal.  \n\n**Preventive recommendations**  \n- Regularly calibrate and test the tank‑level sensor; add a buffer or soft‑stop to avoid rapid over‑fills.  \n- Inspect the motor and its drive for mechanical wear, loose connections, or power fluctuations; consider adding a watchdog that holds the motor in a safe state before restarting.  \n- Verify temperature sensor accuracy and ensure proper cooling or ventilation; set early‑warning thresholds to catch rising temperatures before they reach critical levels.  \n- Train operators to acknowledge alarms promptly and to follow a clear procedure for investigating each type of alert.",
+                      "timestamp": "2026-02-19 19:49:13.345"
+                    },
+                    {
+                      "isOperator": true,
+                      "sender": "User",
+                      "text": "test",
+                      "timestamp": "2026-02-19 19:56:13.722"
+                    },
+                    {
+                      "isOperator": false,
+                      "sender": "AI",
+                      "text": "- Around 09:51 – 09:53 the tank‑level alarm went off because the level reached the high‑alarm point (value 100). A few minutes later the level fell back to a safe value (around 30) and the alarm cleared.  \n- In the same period the motor‑run status flipped: it reported **stopped** (value 0) at 09:51:42, then **running** (value 1) at 09:52:08, indicating the motor restarted after a brief stop. Earlier in the morning the motor also stopped (08:33) and started again (08:34).  \n- The high‑temperature alarm showed a serious over‑temperature reading earlier in the day (values 2000 and 1000 around 14:17‑14:18) before dropping to a normal temperature (value 88) at 09:45 and later returning to an unknown state.  \n\n**What this tells us:**  \n- The tank level exceeded its safe limit, then returned to normal.  \n- The motor experienced intermittent stops and restarts.  \n- The process temperature spiked dramatically earlier, then cooled down.\n\n**Preventive recommendations**  \n- Verify and calibrate the tank‑level sensor; ensure proper venting or overflow protection so the level cannot reach the alarm point.  \n- Inspect the motor’s power supply, couplings, and control signals; add a short‑delay restart logic to avoid repeated stop‑start cycles.  \n- Check the temperature sensor wiring and placement; clean or replace the sensor if it gives erratic high readings, and consider adding a secondary over‑temperature safeguard.  \n- Implement regular maintenance checks for the level, motor, and temperature instruments to catch drift before alarms trigger.  ",
+                      "timestamp": "2026-02-19 19:56:13.722"
+                    },
+                    {
+                      "isOperator": true,
+                      "sender": "User",
+                      "text": "hello test",
+                      "timestamp": "2026-02-19 19:57:08.999"
+                    },
+                    {
+                      "isOperator": false,
+                      "sender": "AI",
+                      "text": "- The tank level rose above the high‑level limit several times today (e.g., reaching 100 units around 09:52 and 200 units later), so the system raised a high‑level alarm.  \n- Motor 1 stopped briefly (value 0) just before 09:52, then restarted (value 1) a few seconds later, and stopped again later in the morning.  \n- The temperature sensor reported an over‑temperature condition, first around 88 °F at 09:45 and later extreme spikes (up to 2000 °F) in the afternoon, triggering over‑temp alarms.  \n\n**Preventive recommendations**  \n- Install or verify level‑sensor calibration and add a buffer alarm before the critical high‑level point to give operators time to intervene.  \n- Check Motor 1’s drive and wiring for intermittent faults; schedule routine inspections and consider a backup motor or automatic restart logic.  \n- Ensure the cooling system or heat‑exchanger is functioning; add a secondary temperature sensor and set gradual ramp‑down controls to avoid sudden spikes.  \n- Implement regular maintenance checks on sensors and alarms to catch “unknown” readings early before they affect the alarm logic.",
+                      "timestamp": "2026-02-19 19:57:08.999"
+                    },
+                    {
+                      "isOperator": true,
+                      "sender": "User",
+                      "text": "test for params",
+                      "timestamp": "2026-02-19 20:31:25.959"
+                    },
+                    {
+                      "isOperator": false,
+                      "sender": "AI",
+                      "text": "- The tank level rose to a high point (around 100 units) and the system raised a **high‑level alarm**. A short moment later the alarm cleared once the level returned to a safe range.  \n- The motor monitoring tag reported that the motor stopped running. The alarm was set when the motor’s status changed to “stopped” and was cleared when the motor started again. The same pattern repeats a few minutes earlier and later in the log.  \n- The temperature tag exceeded its safe limit (around 88 °C) and triggered an **over‑temperature alarm**. The alarm was cleared after the temperature dropped back below the limit.  \n\n**What this tells us**  \n- The process experienced momentary spikes in tank level, motor stoppage, and temperature excursions, each of which was detected and then resolved automatically.  \n\n**Preventive recommendations**  \n- Inspect and clean the tank‑level sensor to avoid false high readings; consider adding a small buffer zone below the alarm threshold.  \n- Schedule routine motor checks (lubrication, bearing wear, electrical connections) and verify that the motor protection logic is correctly set to avoid unnecessary stop alarms.  \n- Review temperature sensor placement and calibrate it regularly; add cooling or ventilation if the process tends to run close to the limit.  \n- Implement a short‑delay filter in the alarm logic so brief, non‑critical excursions don’t generate unnecessary alerts.  \n- Train operators to acknowledge and reset alarms promptly, and log any manual interventions for future analysis.  ",
+                      "timestamp": "2026-02-19 20:31:25.959"
+                    }
+                  ],
+                  "path": "ChatBubbleView",
+                  "useDefaultViewHeight": false
+                },
+                "type": "ia.display.flex-repeater"
+              }
+            ],
+            "meta": {
+              "name": "ChatHistory"
+            },
+            "position": {
+              "height": 0.8597,
+              "width": 0.9251,
+              "x": 0.0201,
+              "y": 0.0191
+            },
+            "props": {
+              "direction": "column",
+              "style": {
+                "backgroundColor": "#FFFFFF"
+              }
+            },
+            "type": "ia.container.flex"
+          },
+          {
+            "meta": {
+              "name": "errorText"
+            },
+            "position": {
+              "height": 0.0281,
+              "width": 0.3008,
+              "x": 0.0201,
+              "y": 0.9719
+            },
+            "props": {
+              "style": {
+                "overflow": "hidden"
+              }
+            },
+            "type": "ia.input.text-area"
+          }
+        ],
+        "meta": {
+          "name": "CoordinateContainer"
+        },
+        "position": {
+          "basis": "60%"
+        },
+        "props": {
+          "mode": "percent",
+          "style": {
+            "backgroundColor": "#948D8D",
+            "overflow": "hidden"
+          }
+        },
+        "type": "ia.container.coord"
+      },
+      {
+        "children": [
+          {
+            "meta": {
+              "name": "AlarmStatusTable"
+            },
+            "position": {
+              "basis": "470px"
+            },
+            "type": "ia.display.alarmstatustable"
+          }
+        ],
+        "meta": {
+          "name": "FlexContainer"
+        },
+        "position": {
+          "basis": "916px"
+        },
+        "props": {
+          "direction": "column"
+        },
+        "type": "ia.container.flex"
+      }
+    ],
+    "events": {
+      "system": {
+        "onStartup": {
+          "config": {
+            "script": "\t\t# Run named query\n\tlogger \u003d system.util.getLogger(\"AlarmLLM\")\n\tresults \u003d system.db.runNamedQuery(\"GetMessages\")\n\t\n\t# Get repeater\n\trepeater \u003d self.getChild(\"CoordinateContainer\") \\\n               .getChild(\"ChatHistory\") \\\n               .getChild(\"MessageRepeater\")\n\t\n\t# Build instances list\n\tinstances \u003d []\n\t\n\tfor row in results:\n\t    instances.append({\n\t        \"text\": row[\"message\"],\n\t        \"sender\": row[\"sender\"],\n\t        \"isOperator\": row[\"isOperator\"],\n\t        \"timestamp\": str(row[\"created_at\"])\n\t    })\n\t    \n\n\t\n\t# Push into repeater\n\trepeater.props.instances \u003d instances"
+          },
+          "scope": "G",
+          "type": "script"
+        }
+      }
+    },
+    "meta": {
+      "name": "root"
+    },
+    "type": "ia.container.flex"
+  }
+}

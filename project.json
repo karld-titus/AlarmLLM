@@ -1,0 +1,7 @@
+{
+  "title": "AlarmLLM",
+  "description": "LLM integrate",
+  "enabled": true,
+  "inheritable": false,
+  "parent": ""
+}
